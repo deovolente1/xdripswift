@@ -27,4 +27,6 @@ jobs:
         run: |
           xcodebuild -project xdrip.xcodeproj -scheme xdrip \
             -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/xdrip-derived" \
+            SYMROOT="$RUNNER_TEMP/xdrip-products" OBJROOT="$RUNNER_TEMP/xdrip-intermediates" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
