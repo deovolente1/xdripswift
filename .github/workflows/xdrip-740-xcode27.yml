@@ -1,0 +1,58 @@
+name: xDripSwift 7.4.0 Xcode 27 verification (no upload)
+on:
+  push:
+    branches: [test/xdrip-740-xcode27]
+    paths: [.github/workflows/xdrip-740-xcode27.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Xcode 27.1 simulator tests and unsigned iOS Release
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Verify runner and Xcode
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcodebuild -version | grep -F 'Xcode 27.1'
+      - name: Compile iOS Release without signing
+        timeout-minutes: 30
+        run: |
+          xcodebuild -project xdrip.xcodeproj -scheme xdrip \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/xdrip-derived" \
+            SYMROOT="$RUNNER_TEMP/xdrip-products" OBJROOT="$RUNNER_TEMP/xdrip-intermediates" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Run upstream XCTest suite (local ad-hoc simulator only)
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          sdk_version=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          runtime="com.apple.CoreSimulator.SimRuntime.iOS-${sdk_version//./-}"
+          simulator=$(xcrun simctl list devices available --json | jq -er --arg runtime "$runtime" '
+            [.devices[$runtime][]? | select(.name | startswith("iPhone")) | .udid]
+            | first // error("No iPhone simulator for " + $runtime)
+          ')
+          result="$RUNNER_TEMP/xdrip-tests.xcresult"
+          xcodebuild test -workspace xdrip.xcworkspace -scheme xdrip \
+            -destination "platform=iOS Simulator,id=$simulator" \
+            -derivedDataPath "$RUNNER_TEMP/xdrip-test-build" \
+            -resultBundlePath "$result" -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 120 \
+            -maximum-test-execution-time-allowance 120 CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES
+          xcrun xcresulttool get test-results summary --path "$result" --compact | jq -e '
+            if .result == "Passed" and .totalTestCount > 0 and .passedTests == .totalTestCount
+              and .failedTests == 0 and .skippedTests == 0
+            then {passedTests, failedTests, skippedTests}
+            else error("Full XCTest run required with no failures or skips")
+            end
+          '
