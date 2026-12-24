@@ -1,0 +1,25 @@
+name: macOS runner availability diagnostic (no secrets)
+on:
+  push:
+    branches: [test/xdrip-runner-diagnostics]
+    paths: [.github/workflows/runner-diagnostics.yml]
+permissions: {}
+jobs:
+  probe:
+    name: Probe ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        runner: [xcode-27, macos-26-intel, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - name: Verify host and installed Xcode
+        run: |
+          set -eu
+          uname -m
+          sw_vers
+          xcodebuild -version
+          xcode-select -p
+          echo "Runner assigned successfully."
