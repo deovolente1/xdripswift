@@ -1,0 +1,11 @@
+name: Validate xDripSwift 7.4.0 signing on Intel (read-only)
+on:
+  push:
+    branches: [test/xdrip-740-intel-validation]
+    paths: [.github/workflows/xdrip-intel-readonly-test.yml]
+permissions:
+  contents: read
+jobs:
+  validate:
+    uses: ./.github/workflows/validate_secrets.yml
+    secrets: inherit
